@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="format-detection" content="telephone=no">
+<title>Segna le aree per il fotovoltaico</title>
+<style>
+:root{--ink:#17252b;--muted:#54666e;--line:#cfd9dc;--bg:#f1f5f5;--card:#fff;--main:#0b5563;--mark:#d9480f;--err:#a61b1b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:1.35rem;margin:6px 0}
+h2{font-size:1.1rem;margin:22px 0 8px}
+p{margin:6px 0}
+.muted{color:var(--muted);font-size:.92rem}
+button,.btn{font:inherit;font-weight:600;min-height:46px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center}
+button.main{background:var(--main);border-color:var(--main);color:#fff}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #f0a020;outline-offset:2px}
+input[type=text],input[type=password],textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid #8fa1a7;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-weight:600;margin:8px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row>.grow{flex:1 1 auto}
+#stato{min-height:1.4em;margin:8px 0;font-weight:600}
+#stato.err{color:var(--err)}
+.modi{display:grid;grid-template-columns:1fr 1fr;margin-bottom:8px}
+.modi button:first-child{border-radius:10px 0 0 10px}
+.modi button:last-child{border-radius:0 10px 10px 0}
+.modi button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}
+#mappa{position:relative;height:min(58vh,540px);border-radius:12px;overflow:hidden;background:#24343a}
+#cv{width:100%;height:100%;display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.zoom{position:absolute;right:10px;top:10px;display:grid;gap:8px}
+.zoom button{width:46px;padding:0;font-size:1.4rem}
+.fonte{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:.75rem;padding:2px 7px;border-radius:5px;pointer-events:none}
+.tetto{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.testa{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--mark);color:#fff;font-weight:700;display:grid;place-items:center}
+.testa .muted{flex:1}
+.voce.on{background:var(--err);border-color:var(--err);color:#fff}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:560px;margin:auto;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:5}
+#toast button{background:transparent;color:#fff;border-color:#fff}
+#foglio{width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+.pannello{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.modi{grid-template-columns:1.4fr 1fr 1fr}
+.modi button{border-radius:0;padding:8px 6px}
+select{font:inherit;min-height:46px;padding:8px 10px;border:1px solid #8fa1a7;border-radius:10px;background:#fff;color:var(--ink)}
+.apri{position:relative;width:100%;overflow:hidden}
+.apri input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.apri:focus-within{outline:3px solid #f0a020;outline-offset:2px}
+.apri.main{background:var(--main);border-color:var(--main);color:#fff}
+ol{margin:6px 0;padding-left:1.3em}
+#metri{width:7em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Segna le aree per il fotovoltaico</h1>
+<div id="intro">
+  <ol><li>In Google Maps cerca l'edificio, scegli la vista satellite e ingrandisci. Tieni la mappa dritta, con il nord in alto.</li><li>Fai uno screenshot.</li><li>Aprilo qui e segna i tetti o i piazzali.</li></ol>
+</div>
+<div class="btn main apri" id="apri"><span id="apriT">Apri lo screenshot</span><input id="foto" type="file" accept="image/*" aria-label="Apri lo screenshot"></div>
+<div class="row" id="riprendi" hidden><button class="grow" id="bRiprendi">Riprendi l'ultimo lavoro</button></div>
+<p id="stato" role="status"></p>
+
+<main id="lavoro" hidden>
+  <div class="modi" role="group" aria-label="Uso del dito sull'immagine">
+    <button data-modo="dito">Tocca o contorna</button><button data-modo="vertici">Vertici</button><button data-modo="sposta">Sposta</button>
+  </div>
+  <div id="mappa"><canvas id="cv" aria-label="Screenshot su cui segnare le aree"></canvas>
+    <div class="zoom"><button id="zPiu" aria-label="Ingrandisci">+</button><button id="zMeno" aria-label="Riduci">−</button></div>
+  </div>
+  <p class="muted" id="aiuto"></p>
+  <div class="row" id="barraV" hidden><button id="bChiudi" class="main grow">Chiudi area</button><button id="bTogli" class="grow">Togli ultimo punto</button></div>
+
+  <h2>Aree segnate</h2>
+  <p class="muted" id="vuoto">Nessuna area ancora.</p>
+  <div id="lista"></div>
+
+  <h2>Dati per il calcolo</h2>
+  <label for="ind">Indirizzo</label>
+  <input id="ind" type="text" autocomplete="street-address" placeholder="Via, numero civico, Comune">
+  <label for="nome">Nome e telefono (facoltativi)</label>
+  <input id="nome" type="text" autocomplete="name">
+  <label for="nord">Nello screenshot il nord è in alto?</label>
+  <select id="nord"><option value="non so">Non so</option><option value="si">Sì</option><option value="no">No, la mappa era ruotata</option></select>
+  <div class="pannello" style="margin-top:14px">
+    <strong>Misura nota (facoltativa)</strong>
+    <p class="muted">Serve a ricavare i metri quadri. Va bene un lato dell'edificio oppure la barra della scala di Google Maps, se si vede.</p>
+    <div class="row" id="rMetri" hidden><label for="metri" style="margin:auto 0">Lunghezza in metri</label><input id="metri" type="text" inputmode="decimal"></div>
+    <div class="row"><button id="bMisura">Indica i due estremi</button><button id="bNoMis" hidden>Togli misura</button></div>
+  </div>
+  <label for="note">Note generali (facoltative)</label>
+  <textarea id="note"></textarea>
+  <div class="row"><button id="bInvia" class="main grow">Invia</button><button id="bSalva" class="grow">Salva il file sul telefono</button></div>
+  <p class="muted">Viene creato un solo file PDF con il disegno, le note e i dati per il calcolo.</p>
+</main>
+</div>
+<div id="toast" role="alert" hidden><span id="tTesto"></span><button id="tAzione"></button></div>
+
+<script>
+'use strict';
+const DESTINATARIO = '';   // facoltativo: indirizzo email proposto quando il telefono non può condividere il file
+
+const $ = id => document.getElementById(id);
+const memoria = {
+  leggi(k){ try { return localStorage.getItem('aree.' + k); } catch { return null; } },
+  scrivi(k, v){ try { localStorage.setItem('aree.' + k, v); return true; } catch { return false; } }
+};
+// Coordinate: pixel dello screenshot, origine in alto a sinistra
+let img = null, vista = {x: 0, y: 0, k: 1}, aree = [], bozza = [], tratto = null, misura = [], modo = 'dito', prossimoId = 1;
+const CAMPI = ['ind', 'nome', 'nord', 'metri', 'note'];
+
+function stato(t, err){ $('stato').textContent = t || ''; $('stato').className = err ? 'err' : ''; }
+let tToast;
+function toast(testo, azione, fn){
+  clearTimeout(tToast);
+  $('tTesto').textContent = testo; $('tAzione').hidden = !azione; $('tAzione').textContent = azione || '';
+  $('tAzione').onclick = () => { $('toast').hidden = true; fn && fn(); };
+  $('toast').hidden = false; tToast = setTimeout(() => $('toast').hidden = true, 7000);
+}
+function salva(){ if (img) memoria.scrivi('lavoro', JSON.stringify({aree, bozza, misura, campi: Object.fromEntries(CAMPI.map(c => [c, $(c).value]))})); }
+
+// ------------------------------------------------------------ apertura
+function mostra(c){
+  img = c; $('intro').hidden = true; $('riprendi').hidden = true; $('lavoro').hidden = false;
+  $('apri').classList.remove('main'); $('apriT').textContent = 'Apri un altro screenshot';
+  ridimensiona(); vista = {x: c.width / 2, y: c.height / 2, k: Math.max(LW / c.width, Math.min(LW / c.width, LH / c.height))};
+  setModo('dito'); elenco(); aggMisura(); disegna();
+}
+function carica(url, poi, ko){
+  const i = new Image();
+  i.onload = () => {
+    const q = Math.min(1, 3200 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(i.naturalWidth * q); c.height = Math.round(i.naturalHeight * q);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); poi(c);
+  };
+  i.onerror = ko; i.src = url;
+}
+$('foto').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (aree.length && !confirm('Aprendo un altro screenshot le aree segnate vengono tolte. Continuare?')) return;
+  const u = URL.createObjectURL(f);
+  carica(u, c => {
+    URL.revokeObjectURL(u); fermaVoce(); aree = []; bozza = []; misura = []; $('metri').value = $('note').value = ''; $('nord').value = 'non so';
+    mostra(c); stato('');
+    memoria.scrivi('lavoro', ''); if (memoria.scrivi('img', c.toDataURL('image/jpeg', .85))) salva();
+  }, () => { URL.revokeObjectURL(u); stato('Questa immagine non si può aprire. Prova con un file JPG o PNG.', true); });
+};
+$('bRiprendi').onclick = () => {
+  const s = JSON.parse(memoria.leggi('lavoro'));
+  carica(memoria.leggi('img'), c => {
+    aree = s.aree; bozza = s.bozza; misura = s.misura; prossimoId = Math.max(0, ...aree.map(a => a.id)) + 1;
+    for (const c of CAMPI) $(c).value = s.campi[c] || ''; mostra(c); if (bozza.length) setModo('vertici');
+  }, () => stato('Il lavoro precedente non è più disponibile.', true));
+};
+
+// ------------------------------------------------------------ geometria
+function geometria(p){
+  let a = 0, x = 0, y = 0; const [x0, y0] = p[0];
+  for (let i = 0; i < p.length; i++) {
+    const [ax, ay] = [p[i][0] - x0, p[i][1] - y0], n = p[(i + 1) % p.length], [bx, by] = [n[0] - x0, n[1] - y0], c = ax * by - bx * ay;
+    a += c; x += (ax + bx) * c; y += (ay + by) * c;
+  }
+  return Math.abs(a) > 1e-6 ? {area: Math.abs(a / 2), x: x0 + x / (3 * a), y: y0 + y / (3 * a)} : {area: 0, x: x0, y: y0};
+}
+function incrocia(p){  // true se due lati non consecutivi si tagliano
+  const v = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), n = p.length;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (!i && j === n - 1) continue;
+    const [a, b, c, d] = [p[i], p[i + 1], p[j], p[(j + 1) % n]];
+    if (v(a, b, c) * v(a, b, d) < 0 && v(c, d, a) * v(c, d, b) < 0) return true;
+  }
+  return false;
+}
+const dentro = ([x, y]) => [Math.min(Math.max(x, 0), img.width), Math.min(Math.max(y, 0), img.height)];
+function mpp(){  // metri per pixel, 0 se manca la misura
+  const m = parseFloat($('metri').value.replace(',', '.'));
+  if (misura.length < 2 || !(m > 0)) return 0;
+  const d = Math.hypot(misura[0][0] - misura[1][0], misura[0][1] - misura[1][1]);
+  return d > 0 ? m / d : 0;
+}
+const centro = a => a.pts ? geometria(a.pts) : {x: a.x, y: a.y, area: 0};
+const m2 = a => a.pts ? Math.round(geometria(a.pts).area * mpp() ** 2) : 0;
+
+// ------------------------------------------------------------ disegno
+const cv = $('cv'), cx = cv.getContext('2d');
+let LW = 0, LH = 0;
+function ridimensiona(){
+  const r = $('mappa').getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
+  LW = r.width; LH = r.height; cv.width = Math.round(LW * d); cv.height = Math.round(LH * d); cx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', () => { if (img) { ridimensiona(); disegna(); } });
+const aSchermo = ([x, y], v = vista, w = LW, h = LH) => [(x - v.x) * v.k + w / 2, (y - v.y) * v.k + h / 2];
+const aImg = ([x, y]) => [vista.x + (x - LW / 2) / vista.k, vista.y + (y - LH / 2) / vista.k];
+function dipingi(c, v, w, h, u){
+  const S = p => aSchermo(p, v, w, h), vivo = c === cx;
+  c.fillStyle = '#24343a'; c.fillRect(0, 0, w, h);
+  const [a, b] = S([0, 0]); c.imageSmoothingQuality = 'high'; c.drawImage(img, a, b, img.width * v.k, img.height * v.k);
+  c.lineJoin = c.lineCap = 'round';
+  const linea = (pts, chiusa, col) => {
+    c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...S(p)) : c.moveTo(...S(p)));
+    if (chiusa) { c.closePath(); c.fillStyle = 'rgba(255,146,43,.28)'; c.fill(); }
+    c.lineWidth = 5 * u; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 2.5 * u; c.strokeStyle = col; c.stroke();
+  };
+  const punto = (p, r, col) => { c.beginPath(); c.arc(...S(p), r * u, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2.5 * u; c.strokeStyle = '#fff'; c.stroke(); };
+  for (const t of aree) if (t.pts) { linea(t.pts, true, '#d9480f'); if (vivo && modo === 'vertici' && t.modo === 'vertici') t.pts.forEach(p => punto(p, 7, '#d9480f')); }
+  if (misura.length === 2) linea(misura, false, '#1864ab');
+  misura.forEach(p => punto(p, 6, '#1864ab'));
+  aree.forEach((t, i) => {
+    const g = centro(t), [x, y] = S([g.x, g.y]); punto([g.x, g.y], 16, '#d9480f');
+    c.fillStyle = '#fff'; c.font = `700 ${17 * u}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i + 1, x, y + u);
+  });
+  if (vivo) { if (tratto) linea(tratto, false, '#d9480f'); if (bozza.length) { if (bozza.length > 1) linea(bozza, false, '#d9480f'); bozza.forEach((p, i) => punto(p, i ? 7 : 11, i ? '#d9480f' : '#2b8a3e')); } }
+}
+let inAttesa = false;
+function disegna(){ if (inAttesa || !img) return; inAttesa = true; requestAnimationFrame(() => { inAttesa = false; dipingi(cx, vista, LW, LH, 1); }); }
+function limita(){ [vista.x, vista.y] = dentro([vista.x, vista.y]); }
+function zoom(f, px = LW / 2, py = LH / 2){
+  const [x, y] = aImg([px, py]), base = Math.min(LW / img.width, LH / img.height);
+  vista.k = Math.min(Math.max(vista.k * f, base * .8), base * 30);
+  vista.x = x - (px - LW / 2) / vista.k; vista.y = y - (py - LH / 2) / vista.k; limita(); disegna();
+}
+$('zPiu').onclick = () => zoom(1.5); $('zMeno').onclick = () => zoom(1 / 1.5);
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+
+// ------------------------------------------------------------ dita
+const AIUTI = {
+  dito: 'Tocca un tetto per numerarlo, oppure giragli intorno con il dito. Con due dita ingrandisci e sposti.',
+  vertici: 'Tocca uno dopo l\'altro i vertici dell\'area (4 o più), poi Chiudi area. I vertici si correggono trascinandoli.',
+  sposta: 'Trascina con un dito per spostare, con due dita per ingrandire.',
+  misura: 'Tocca i due estremi di una lunghezza che conosci.'
+};
+function setModo(m){
+  modo = m; $('aiuto').textContent = AIUTI[m];
+  document.querySelectorAll('[data-modo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modo === m));
+  barra(); disegna();
+}
+document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => setModo(b.dataset.modo));
+function barra(){ $('barraV').hidden = !(modo === 'vertici' || bozza.length); $('bChiudi').disabled = bozza.length < 3; $('bTogli').disabled = !bozza.length; }
+$('bTogli').onclick = () => { bozza.pop(); barra(); salva(); disegna(); };
+$('bChiudi').onclick = chiudi;
+function chiudi(){ if (bozza.length < 3) return; const p = bozza; bozza = []; aggiungi('vertici', p); }
+
+const dita = new Map(); let gesto = null;
+const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const due = () => { const [a, b] = [...dita.values()]; return {d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2}; };
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+function maniglia(p){  // vertice piu vicino al dito
+  let m = null, dm = 24;
+  for (const l of [bozza, ...aree.filter(a => a.modo === 'vertici').map(a => a.pts)]) l.forEach((q, i) => { const d = dist(aSchermo(q), p); if (d < dm) { dm = d; m = {l, i}; } });
+  return m;
+}
+cv.addEventListener('pointerdown', e => {
+  if (!img) return;
+  cv.setPointerCapture(e.pointerId); dita.set(e.pointerId, pos(e));
+  if (dita.size === 1) gesto = {tipo: 'uno', da: pos(e), ult: pos(e), mosso: false, man: modo === 'vertici' ? maniglia(pos(e)) : null};
+  else if (dita.size === 2) { tratto = null; gesto = {tipo: 'due', ...due()}; disegna(); }
+});
+cv.addEventListener('pointermove', e => {
+  if (!dita.has(e.pointerId)) return;
+  const p = pos(e); dita.set(e.pointerId, p);
+  if (gesto.tipo === 'due' && dita.size >= 2) {
+    const n = due(); vista.x -= (n.x - gesto.x) / vista.k; vista.y -= (n.y - gesto.y) / vista.k;
+    zoom(n.d / gesto.d, n.x, n.y); Object.assign(gesto, n);
+  } else if (gesto.tipo === 'uno') {
+    if (!gesto.mosso && dist(p, gesto.da) < 9) return;
+    if (!gesto.mosso && modo === 'dito') tratto = [dentro(aImg(gesto.da))];
+    gesto.mosso = true;
+    const dx = (p[0] - gesto.ult[0]) / vista.k, dy = (p[1] - gesto.ult[1]) / vista.k;
+    if (modo === 'dito') { if (dist(p, gesto.ult) < 4) return; tratto.push(dentro(aImg(p))); }
+    else if (gesto.man) { const {l, i} = gesto.man; l[i] = dentro([l[i][0] + dx, l[i][1] + dy]); }
+    else { vista.x -= dx; vista.y -= dy; limita(); }
+    gesto.ult = p; disegna();
+  }
+});
+function fine(e){
+  if (!dita.delete(e.pointerId)) return;
+  if (gesto.tipo === 'uno') {
+    if (gesto.mosso && gesto.man) { salva(); if (!bozza.includes(gesto.man.l[gesto.man.i])) elenco(); }
+    else if (e.type === 'pointerup') {
+      if (!gesto.mosso) tocco(gesto.da);
+      else if (tratto) {
+        const l = [0, 1].map(k => { const s = tratto.map(p => p[k]); return Math.max(...s) - Math.min(...s); });
+        if (tratto.length > 3 && Math.min(...l) * vista.k > 14 && geometria(tratto).area) aggiungi('contorno', tratto);
+        else toast('Tratto troppo corto: gira tutto intorno al tetto, oppure toccalo e basta.');
+      }
+    }
+  }
+  tratto = null; gesto.tipo = 'fine'; disegna();
+}
+cv.addEventListener('pointerup', fine); cv.addEventListener('pointercancel', fine);
+function tocco(s){
+  const p = aImg(s), fuori = p[0] < 0 || p[1] < 0 || p[0] > img.width || p[1] > img.height;
+  if (modo === 'misura') {
+    if (fuori) return;
+    if (misura.length > 1) misura = []; misura.push(p); aggMisura();
+    if (misura.length === 2) { setModo('dito'); elenco(); $('metri').focus(); toast('Ora scrivi la lunghezza in metri.'); }
+    return salva();
+  }
+  if (modo === 'vertici') {
+    if (bozza.length > 2 && dist(aSchermo(bozza[0]), s) < 24) return chiudi();
+    if (!bozza.length || dist(aSchermo(bozza.at(-1)), s) > 12) { if (!fuori) bozza.push(p); }
+    barra(); return salva();
+  }
+  const a = aree.find(a => { const g = centro(a); return dist(aSchermo([g.x, g.y]), s) < 22; });
+  if (a) return $('a' + a.id).scrollIntoView({behavior: 'smooth', block: 'center'});
+  if (modo === 'dito' && !fuori) aggiungi('punto', null, p);
+}
+function aggiungi(m, pts, p){
+  const a = {id: prossimoId++, modo: m, tipo: 'Tetto', pts, x: p ? p[0] : 0, y: p ? p[1] : 0, nota: ''};
+  aree.push(a); elenco(); barra(); salva(); disegna();
+  if (m === 'vertici' && incrocia(pts)) toast('I lati dell\'area ' + aree.length + ' si incrociano: trascina i vertici per correggerla.');
+  else toast('Area ' + aree.length + ' aggiunta.', 'Scrivi nota', () => { const c = $('a' + a.id); if (c) { c.scrollIntoView({block: 'center'}); c.querySelector('textarea').focus(); } });
+}
+
+// ------------------------------------------------------------ elenco
+function crea(tipo, cls, testo){ const e = document.createElement(tipo); if (cls) e.className = cls; if (testo) e.textContent = testo; return e; }
+function descr(a){ const q = m2(a); return a.pts && incrocia(a.pts) && a.modo === 'vertici' ? 'lati incrociati, da correggere' : q ? 'circa ' + q + ' m² visti dall\'alto' : a.modo === 'punto' ? 'solo posizione' : a.modo === 'vertici' ? a.pts.length + ' vertici' : 'contorno a dito'; }
+function elenco(){
+  fermaVoce(); $('vuoto').hidden = !!aree.length;
+  $('lista').replaceChildren(...aree.map((a, i) => {
+    const c = crea('div', 'tetto'); c.id = 'a' + a.id;
+    const h = crea('div', 'testa'), x = crea('button', '', 'Elimina'); x.setAttribute('aria-label', 'Elimina area ' + (i + 1));
+    h.append(crea('span', 'num', String(i + 1)), crea('span', 'muted', descr(a)), x);
+    const n = crea('textarea'); n.value = a.nota; n.placeholder = 'Es.: tegole, lato giardino, c\'è un camino…'; n.setAttribute('aria-label', 'Nota dell\'area ' + (i + 1));
+    n.oninput = () => { a.nota = n.value; salva(); };
+    const r = crea('div', 'row'), s = crea('select'), v = crea('button', 'voce grow', 'Parla'); s.setAttribute('aria-label', 'Tipo dell\'area ' + (i + 1));
+    for (const t of ['Tetto', 'Piazzale', 'Terreno', 'Altro']) s.append(new Option(t, t, false, t === a.tipo));
+    s.onchange = () => { a.tipo = s.value; salva(); }; v.onclick = () => voce(v, n);
+    x.onclick = () => {
+      const k = aree.indexOf(a); aree.splice(k, 1); elenco(); salva(); disegna();
+      toast('Area ' + (k + 1) + ' eliminata: i numeri successivi scalano.', 'Annulla', () => { aree.splice(Math.min(k, aree.length), 0, a); elenco(); salva(); disegna(); });
+    };
+    r.append(s, v); c.append(h, n, r); return c;
+  }));
+}
+function aggMisura(){ $('rMetri').hidden = misura.length < 2; $('bNoMis').hidden = !misura.length; $('bMisura').textContent = misura.length === 2 ? 'Rifai la misura' : 'Indica i due estremi'; }
+$('bMisura').onclick = () => { misura = []; aggMisura(); setModo('misura'); $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast(AIUTI.misura); };
+$('bNoMis').onclick = () => { misura = []; $('metri').value = ''; aggMisura(); if (modo === 'misura') setModo('dito'); elenco(); salva(); disegna(); };
+for (const c of CAMPI) $(c).addEventListener('input', () => { salva(); if (c === 'metri') elenco(); });
+
+// ------------------------------------------------------------ voce -> testo
+const Ric = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ascolto = null;
+function fermaVoce(){ if (ascolto) { const a = ascolto; ascolto = null; a.b.textContent = 'Parla'; a.b.classList.remove('on'); try { a.r.stop(); } catch {} } }
+function senzaVoce(n){ n.focus(); toast('Dettatura non disponibile qui: usa il microfono della tastiera.'); }
+function voce(b, n){
+  if (ascolto && ascolto.b === b) return fermaVoce();
+  fermaVoce();
+  if (!Ric) return senzaVoce(n);
+  const io = ascolto = {b, r: null}, iniziale = n.value;
+  const avvia = () => {  // sessioni brevi concatenate: evita le ripetizioni di Chrome su Android
+    const r = io.r = new Ric(), prima = n.value.trim(); let errore = '';
+    r.lang = 'it-IT'; r.interimResults = true; r.continuous = false;
+    r.onresult = e => {
+      const s = [...e.results].map(x => x[0].transcript.trim()).filter(Boolean).join(' ');
+      if (!s || !n.isConnected) return;
+      n.value = prima ? prima + ' ' + s : s[0].toUpperCase() + s.slice(1);
+      n.dispatchEvent(new Event('input'));
+    };
+    r.onerror = e => { errore = e.error; };
+    r.onend = () => {
+      if (ascolto !== io) return;
+      if (!errore) return setTimeout(() => { if (ascolto === io) avvia(); }, 150);
+      fermaVoce();
+      if (errore === 'no-speech') n.value === iniziale && toast('Non ho sentito nulla. Tocca Parla e riprova.');
+      else if (errore !== 'aborted') senzaVoce(n);
+    };
+    try { r.start(); } catch { fermaVoce(); senzaVoce(n); }
+  };
+  b.textContent = 'Sto ascoltando: tocca per finire'; b.classList.add('on'); avvia();
+}
+
+// ------------------------------------------------------------ esportazione
+function righe(c, t, max){
+  const out = [];
+  for (const par of t.split('\n')) {
+    let r = '';
+    for (let w of par.split(/\s+/)) {
+      while (c.measureText(w).width > max) { let k = w.length - 1; while (k > 1 && c.measureText(w.slice(0, k)).width > max) k--; if (r) { out.push(r); r = ''; } out.push(w.slice(0, k)); w = w.slice(k); }
+      if (r && c.measureText(r + ' ' + w).width > max) { out.push(r); r = w; } else r = r ? r + ' ' + w : w;
+    }
+    out.push(r);
+  }
+  return out;
+}
+function dati(){
+  const t = v => Math.round(v * 10) / 10, q = mpp();
+  return {
+    formato: 'aree-fotovoltaico', versione: 1, creato: new Date().toISOString(),
+    indirizzo: $('ind').value.trim(), contatto: $('nome').value.trim(), nordInAlto: $('nord').value,
+    immagine: {larghezza: img.width, altezza: img.height, coordinate: 'pixel, origine in alto a sinistra, y verso il basso'},
+    scala: q ? {estremi: misura.map(p => p.map(t)), metri: parseFloat($('metri').value.replace(',', '.')), metriPerPixel: q} : null,
+    aree: aree.map((a, i) => { const g = centro(a); return {numero: i + 1, tipo: a.tipo, modo: a.modo, centro: [t(g.x), t(g.y)], vertici: a.pts ? a.pts.map(p => p.map(t)) : null,
+      areaPixel: a.pts ? Math.round(g.area) : null, areaM2: m2(a) || null, latiIncrociati: a.pts ? incrocia(a.pts) : false, nota: a.nota.trim()}; }),
+    noteGenerali: $('note').value.trim()
+  };
+}
+function foglio(d){  // pagina 1: disegno e note
+  const W = 1400, M = 50, w = W - 2 * M, F = 'system-ui,-apple-system,Roboto,sans-serif', c = document.createElement('canvas'), k = c.getContext('2d');
+  // inquadra tutte le aree segnate, senza uscire dallo screenshot
+  const px = aree.flatMap(a => a.pts || [[a.x, a.y]]), lim = (i, max) => { const s = px.map(p => p[i]), a = Math.min(...s), b = Math.max(...s), m = Math.max((b - a) * .25, img.width * .2); return [Math.max(0, a - m), Math.min(max, b + m)]; };
+  const [x1, x2] = lim(0, img.width), [y1, y2] = lim(1, img.height), hM = Math.round(Math.min(1500, Math.max(700, w * (y2 - y1) / (x2 - x1))));
+  const v = {x: (x1 + x2) / 2, y: (y1 + y2) / 2, k: Math.min(w / (x2 - x1), hM / (y2 - y1))};
+  const blocchi = []; let H = M;
+  const agg = (t, peso, px, alt, dx = 0, num = 0, col = '#17252b') => { const font = `${peso} ${px}px ${F}`; k.font = font; const r = righe(k, t, w - dx); blocchi.push({r, font, alt, dx, num, col, y: H}); H += r.length * alt; };
+  agg('Aree per il fotovoltaico', 700, 46, 60);
+  if (d.indirizzo) agg(d.indirizzo, 400, 32, 44); if (d.contatto) agg(d.contatto, 400, 28, 40);
+  agg('Data: ' + new Date().toLocaleDateString('it-IT') + ' – Nord in alto: ' + d.nordInAlto.replace('si', 'sì') + (d.scala ? ' – Misura nota: ' + String(d.scala.metri).replace('.', ',') + ' m (linea blu)' : ''), 400, 26, 40, 0, 0, '#54666e');
+  H += 14; const yM = H; H += hM + 40;
+  aree.forEach((a, i) => { agg('Area ' + (i + 1) + ' – ' + a.tipo + ' (' + descr(a) + ')', 700, 32, 46, 76, i + 1); agg(a.nota.trim() || 'Nessuna nota', 400, 30, 42, 76, 0, a.nota.trim() ? '#17252b' : '#54666e'); H += 26; });
+  if (d.noteGenerali) { agg('Note generali', 700, 32, 46); agg(d.noteGenerali, 400, 30, 42); }
+  c.width = W; c.height = H + M; k.fillStyle = '#fff'; k.fillRect(0, 0, W, c.height);
+  const m = document.createElement('canvas'); m.width = w; m.height = hM; dipingi(m.getContext('2d'), v, w, hM, 2); k.drawImage(m, M, yM);
+  k.textBaseline = 'middle';
+  for (const b of blocchi) {
+    if (b.num) { k.beginPath(); k.arc(M + 28, b.y + 23, 27, 0, 7); k.fillStyle = '#d9480f'; k.fill(); k.fillStyle = '#fff'; k.font = `700 30px ${F}`; k.textAlign = 'center'; k.fillText(b.num, M + 28, b.y + 25); }
+    k.textAlign = 'left'; k.font = b.font; k.fillStyle = b.col; b.r.forEach((r, i) => k.fillText(r, M + b.dx, b.y + (i + .5) * b.alt));
+  }
+  return c;
+}
+function creaPdf(d){  // pagina 1 riepilogo, pagina 2 screenshot pulito, allegato dati.json; tutto sincrono per poter condividere subito
+  const enc = new TextEncoder(), parti = [], pos = []; let len = 0;
+  const scrivi = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parti.push(b); len += b.length; };
+  const ogg = (n, diz, corpo) => { pos[n] = len; scrivi(`${n} 0 obj\n`); if (corpo) { scrivi(`<< ${diz} /Length ${corpo.length} >>\nstream\n`); scrivi(corpo); scrivi('\nendstream'); } else scrivi(`<< ${diz} >>`); scrivi('\nendobj\n'); };
+  const jpg = c => Uint8Array.from(atob(c.toDataURL('image/jpeg', .88).split(',')[1]), x => x.charCodeAt(0));
+  scrivi('%PDF-1.7\n%\u00e2\u00e3\n');
+  ogg(1, '/Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(dati.json) 10 0 R] >> >>');
+  ogg(2, '/Type /Pages /Kids [3 0 R 6 0 R] /Count 2');
+  [[3, foglio(d)], [6, img]].forEach(([n, c]) => {
+    const w = 595, h = Math.round(595 * c.height / c.width);
+    ogg(n, `/Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Contents ${n + 1} 0 R /Resources << /XObject << /I ${n + 2} 0 R >> >>`);
+    ogg(n + 1, '', enc.encode(`q ${w} 0 0 ${h} 0 0 cm /I Do Q`));
+    ogg(n + 2, `/Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, jpg(c));
+  });
+  ogg(9, '/Type /EmbeddedFile /Subtype /application#2Fjson', enc.encode(JSON.stringify(d, null, 1)));
+  ogg(10, '/Type /Filespec /F (dati.json) /UF (dati.json) /EF << /F 9 0 R >>');
+  const x = len; scrivi('xref\n0 11\n0000000000 65535 f \n'); for (let i = 1; i < 11; i++) scrivi(String(pos[i]).padStart(10, '0') + ' 00000 n \n');
+  scrivi(`trailer\n<< /Size 11 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`);
+  const nome = (d.indirizzo || 'senza indirizzo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 50).toLowerCase();
+  return new File(parti, `aree-fv-${nome}.pdf`, {type: 'application/pdf'});
+}
+let avvisato = false;
+function prepara(){
+  fermaVoce();
+  if (bozza.length) { setModo('vertici'); $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('C\'è un\'area non finita: premi Chiudi area oppure togli i punti.'); return null; }
+  if (!aree.length) { $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('Prima segna almeno un\'area.'); return null; }
+  if (!$('ind').value.trim() && !avvisato) { avvisato = true; $('ind').focus(); toast('Scrivi l\'indirizzo: serve per il calcolo. Se non lo sai, premi di nuovo.'); return null; }
+  try { return creaPdf(dati()); } catch (e) { console.error(e); toast('File non creato. Riprova.'); return null; }
+}
+function scarica(f){ const a = crea('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+$('bSalva').onclick = () => { const f = prepara(); if (f) { scarica(f); toast('File salvato: ' + f.name); } };
+$('bInvia').onclick = async () => {
+  const f = prepara(); if (!f) return;
+  if (navigator.canShare && navigator.canShare({files: [f]})) {
+    try { await navigator.share({files: [f], title: 'Aree per il fotovoltaico'}); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  scarica(f);
+  toast('File salvato: allegalo al messaggio.', 'Apri email', () => { location.href = 'mailto:' + DESTINATARIO + '?subject=' + encodeURIComponent('Aree per il fotovoltaico – ' + $('ind').value.trim()) + '&body=' + encodeURIComponent('In allegato il file ' + f.name); });
+};
+
+try { const s = JSON.parse(memoria.leggi('lavoro') || 'null'); $('riprendi').hidden = !(s && memoria.leggi('img') && (s.aree.length || s.bozza.length)); } catch {}
+</script>
+</body>
+</html>
