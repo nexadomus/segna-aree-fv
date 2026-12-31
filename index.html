@@ -55,6 +55,9 @@ select{font:inherit;min-height:46px;padding:8px 10px;border:1px solid #8fa1a7;bo
 .apri.main{background:var(--main);border-color:var(--main);color:#fff}
 ol{margin:6px 0;padding-left:1.3em}
 #metri{width:7em}
+.campi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px;margin-bottom:10px}
+.campi select{width:100%}
+.campi label{font-size:.92rem}
 #guida{width:min(760px,100%);max-width:100%;height:100%;max-height:100%;margin:0 auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
 #guida::backdrop{background:rgba(0,0,0,.5)}
 .gTesta{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 14px 10px}
@@ -143,11 +146,13 @@ ol{margin:6px 0;padding-left:1.3em}
   <g fill="#d9480f" stroke="#fff" stroke-width="2"><circle cx="128" cy="116" r="10" fill="#2b8a3e"/><circle cx="330" cy="116" r="10"/><circle cx="330" cy="186" r="10"/><circle cx="92" cy="186" r="10"/><circle cx="92" cy="150" r="10"/></g>
   <g fill="#fff" font-size="13" font-weight="700" text-anchor="middle"><text x="128" y="121">A</text><text x="330" y="121">B</text><text x="330" y="191">C</text><text x="92" y="191">D</text><text x="92" y="155">E</text></g></svg>
 
-<h3>5. Scrivi le note</h3>
-<p>Sotto l'immagine c'è un riquadro per ogni numero. Scegli il tipo e scrivi la nota, oppure premi <strong>Parla</strong> e dettala. Nell'esempio:</p>
-<div class="nota"><strong>1 – Tetto:</strong> tegole, due falde, c'è un camino.</div>
-<div class="nota"><strong>2 – Tetto:</strong> capannone, copertura in lamiera quasi piana.</div>
-<div class="nota"><strong>3 – Piazzale:</strong> pensilina per le auto, altezza 3 metri.</div>
+<h3>5. Descrivi ogni area</h3>
+<p>Sotto l'immagine c'è un riquadro per ogni numero. Scegli il tipo di area:</p>
+<ul><li><strong>Tetto:</strong> indica se è piano o a falde e la copertura, per esempio coppi, tegole o pietra (lose).</li><li><strong>Capannone:</strong> indica se è piano o inclinato, con o senza lucernari.</li></ul>
+<p>Se non lo sai, scegli Non so. Poi scrivi la nota, oppure premi <strong>Parla</strong> e dettala. Nell'esempio:</p>
+<div class="nota"><strong>1 – Tetto, a falde, pietra (lose).</strong> Nota: due falde, c'è un camino.</div>
+<div class="nota"><strong>2 – Capannone, inclinato, senza lucernari.</strong> Nota: copertura in lamiera.</div>
+<div class="nota"><strong>3 – Piazzale.</strong> Nota: pensilina per le auto, altezza 3 metri.</div>
 
 <h3>6. Completa i dati</h3>
 <ul><li><strong>Indirizzo:</strong> Via Roma 10 e il Comune. È il dato più importante.</li><li><strong>Nord in alto:</strong> Sì, se non hai ruotato la mappa.</li><li><strong>Misura nota</strong> (facoltativa): premi <strong>Indica i due estremi</strong>, tocca l'inizio e la fine di un lato che conosci e scrivi quanto è lungo. Il signor Rossi sa che il capannone è lungo 25 metri.</li></ul>
@@ -380,6 +385,26 @@ function aggiungi(m, pts, p){
 
 // ------------------------------------------------------------ elenco
 function crea(tipo, cls, testo){ const e = document.createElement(tipo); if (cls) e.className = cls; if (testo) e.textContent = testo; return e; }
+// Domande sulla copertura, secondo il tipo di area
+const PIANO = ['Guaina', 'Ghiaia', 'Pavimentato', 'Cemento', 'Lamiera', 'Altro', 'Non so'];
+const FALDE = ['Pietra (lose)', 'Ardesia', 'Coppi', 'Tegole portoghesi', 'Tegole marsigliesi', 'Tegole in cemento', 'Tegole canadesi (bituminose)', 'Tegole, tipo non noto', 'Lamiera', 'Altro', 'Non so'];
+function domande(a){
+  if (a.tipo === 'Tetto') return [['forma', 'Forma del tetto', ['Piano', 'A falde', 'Non so']],
+    ...(a.forma && a.forma !== 'Non so' ? [['copertura', a.forma === 'Piano' ? 'Copertura' : 'Tegole o copertura', a.forma === 'Piano' ? PIANO : FALDE]] : [])];
+  if (a.tipo === 'Capannone') return [['forma', 'Forma del tetto', ['Piano', 'Inclinato', 'Non so']], ['lucernari', 'Lucernari', ['Senza lucernari', 'Con lucernari', 'Non so']]];
+  return [];
+}
+const risposte = a => Object.fromEntries(domande(a).filter(([k, , o]) => o.includes(a[k])).map(([k]) => [k, a[k]]));
+const dettagli = a => domande(a).filter(([k]) => risposte(a)[k]).map(([k, n]) => a[k] === 'Non so' ? n.toLowerCase() + ': non so' : a[k].toLowerCase()).join(', ');
+function mostraCampi(a, i, box){
+  box.replaceChildren(...domande(a).map(([k, nome, opz]) => {
+    const d = crea('div'), l = crea('label', '', nome), s = crea('select'); s.id = 'q' + a.id + k; l.htmlFor = s.id;
+    s.append(new Option('Scegli…', '')); for (const o of opz) s.append(new Option(o, o));
+    s.value = opz.includes(a[k]) ? a[k] : '';
+    s.onchange = () => { a[k] = s.value; salva(); if (k === 'forma' && a.tipo === 'Tetto') { mostraCampi(a, i, box); $(s.id).focus(); } };
+    d.append(l, s); return d;
+  }));
+}
 function descr(a){ const q = m2(a); return a.pts && incrocia(a.pts) && a.modo === 'vertici' ? 'lati incrociati, da correggere' : q ? 'circa ' + q + ' m² visti dall\'alto' : a.modo === 'punto' ? 'solo posizione' : a.modo === 'vertici' ? a.pts.length + ' vertici' : 'contorno a dito'; }
 function elenco(){
   fermaVoce(); $('vuoto').hidden = !!aree.length;
@@ -390,13 +415,15 @@ function elenco(){
     const n = crea('textarea'); n.value = a.nota; n.placeholder = 'Es.: tegole, lato giardino, c\'è un camino…'; n.setAttribute('aria-label', 'Nota dell\'area ' + (i + 1));
     n.oninput = () => { a.nota = n.value; salva(); };
     const r = crea('div', 'row'), s = crea('select'), v = crea('button', 'voce grow', 'Parla'); s.setAttribute('aria-label', 'Tipo dell\'area ' + (i + 1));
-    for (const t of ['Tetto', 'Piazzale', 'Terreno', 'Altro']) s.append(new Option(t, t, false, t === a.tipo));
-    s.onchange = () => { a.tipo = s.value; salva(); }; v.onclick = () => voce(v, n);
+    for (const t of ['Tetto', 'Capannone', 'Piazzale', 'Terreno', 'Altro']) s.append(new Option(t, t, false, t === a.tipo));
+    const q = crea('div', 'campi'); mostraCampi(a, i, q);
+    s.onchange = () => { a.tipo = s.value; delete a.forma; mostraCampi(a, i, q); salva(); }; v.onclick = () => voce(v, n);
     x.onclick = () => {
       const k = aree.indexOf(a); aree.splice(k, 1); elenco(); salva(); disegna();
       toast('Area ' + (k + 1) + ' eliminata: i numeri successivi scalano.', 'Annulla', () => { aree.splice(Math.min(k, aree.length), 0, a); elenco(); salva(); disegna(); });
     };
-    r.append(s, v); c.append(h, n, r); return c;
+    const l = crea('label', '', 'Tipo di area'); s.id = 'tipo' + a.id; l.htmlFor = s.id; s.style.width = '100%'; s.removeAttribute('aria-label');
+    r.append(v); c.append(h, l, s, q, n, r); return c;
   }));
 }
 function aggMisura(){ $('rMetri').hidden = misura.length < 2; $('bNoMis').hidden = !misura.length; $('bMisura').textContent = misura.length === 2 ? 'Rifai la misura' : 'Indica i due estremi'; }
@@ -452,11 +479,11 @@ function righe(c, t, max){
 function dati(){
   const t = v => Math.round(v * 10) / 10, q = mpp();
   return {
-    formato: 'aree-fotovoltaico', versione: 1, creato: new Date().toISOString(),
+    formato: 'aree-fotovoltaico', versione: 2, creato: new Date().toISOString(),
     indirizzo: $('ind').value.trim(), contatto: $('nome').value.trim(), nordInAlto: $('nord').value,
     immagine: {larghezza: img.width, altezza: img.height, coordinate: 'pixel, origine in alto a sinistra, y verso il basso'},
     scala: q ? {estremi: misura.map(p => p.map(t)), metri: parseFloat($('metri').value.replace(',', '.')), metriPerPixel: q} : null,
-    aree: aree.map((a, i) => { const g = centro(a); return {numero: i + 1, tipo: a.tipo, modo: a.modo, centro: [t(g.x), t(g.y)], vertici: a.pts ? a.pts.map(p => p.map(t)) : null,
+    aree: aree.map((a, i) => { const g = centro(a); return {numero: i + 1, tipo: a.tipo, ...risposte(a), modo: a.modo, centro: [t(g.x), t(g.y)], vertici: a.pts ? a.pts.map(p => p.map(t)) : null,
       areaPixel: a.pts ? Math.round(g.area) : null, areaM2: m2(a) || null, latiIncrociati: a.pts ? incrocia(a.pts) : false, nota: a.nota.trim()}; }),
     noteGenerali: $('note').value.trim()
   };
@@ -473,7 +500,7 @@ function foglio(d){  // pagina 1: disegno e note
   if (d.indirizzo) agg(d.indirizzo, 400, 32, 44); if (d.contatto) agg(d.contatto, 400, 28, 40);
   agg('Data: ' + new Date().toLocaleDateString('it-IT') + ' – Nord in alto: ' + d.nordInAlto.replace('si', 'sì') + (d.scala ? ' – Misura nota: ' + String(d.scala.metri).replace('.', ',') + ' m (linea blu)' : ''), 400, 26, 40, 0, 0, '#54666e');
   H += 14; const yM = H; H += hM + 40;
-  aree.forEach((a, i) => { agg('Area ' + (i + 1) + ' – ' + a.tipo + ' (' + descr(a) + ')', 700, 32, 46, 76, i + 1); agg(a.nota.trim() || 'Nessuna nota', 400, 30, 42, 76, 0, a.nota.trim() ? '#17252b' : '#54666e'); H += 26; });
+  aree.forEach((a, i) => { agg('Area ' + (i + 1) + ' – ' + a.tipo + ' (' + descr(a) + ')', 700, 32, 46, 76, i + 1); if (dettagli(a)) agg(dettagli(a).replace(/^./, x => x.toUpperCase()), 700, 28, 42, 76); agg(a.nota.trim() || 'Nessuna nota', 400, 30, 42, 76, 0, a.nota.trim() ? '#17252b' : '#54666e'); H += 26; });
   if (d.noteGenerali) { agg('Note generali', 700, 32, 46); agg(d.noteGenerali, 400, 30, 42); }
   c.width = W; c.height = H + M; k.fillStyle = '#fff'; k.fillRect(0, 0, W, c.height);
   const m = document.createElement('canvas'); m.width = w; m.height = hM; dipingi(m.getContext('2d'), v, w, hM, 2); k.drawImage(m, M, yM);
