@@ -55,11 +55,21 @@ select{font:inherit;min-height:46px;padding:8px 10px;border:1px solid #8fa1a7;bo
 .apri.main{background:var(--main);border-color:var(--main);color:#fff}
 ol{margin:6px 0;padding-left:1.3em}
 #metri{width:7em}
+#guida{width:min(760px,100%);max-width:100%;height:100%;max-height:100%;margin:0 auto;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#guida::backdrop{background:rgba(0,0,0,.5)}
+.gTesta{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) 14px 10px}
+.gTesta h2{margin:0;font-size:1.25rem}
+.gCorpo{padding:4px 14px calc(28px + env(safe-area-inset-bottom))}
+.gCorpo h3{font-size:1.05rem;margin:22px 0 4px}
+.gCorpo li{margin:5px 0}
+.gCorpo ul{margin:6px 0;padding-left:1.2em}
+.gCorpo svg{display:block;width:100%;height:auto;border-radius:10px;margin:8px 0}
+.nota{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>Segna le aree per il fotovoltaico</h1>
+<header><h1>Segna le aree per il fotovoltaico</h1><button id="bGuida">Guida</button></header>
 <div id="intro">
   <ol><li>In Google Maps cerca l'edificio, scegli la vista satellite e ingrandisci. Tieni la mappa dritta, con il nord in alto.</li><li>Fai uno screenshot.</li><li>Aprilo qui e segna i tetti o i piazzali.</li></ol>
 </div>
@@ -100,6 +110,56 @@ ol{margin:6px 0;padding-left:1.3em}
   <p class="muted">Viene creato un solo file PDF con il disegno, le note e i dati per il calcolo.</p>
 </main>
 </div>
+<dialog id="guida" aria-labelledby="gTit">
+<div class="gTesta"><h2 id="gTit">Guida con esempio</h2><button id="gChiudi">Chiudi</button></div>
+<div class="gCorpo">
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+  <g id="scena"><rect width="360" height="220" fill="#7d9a6b"/><path d="M0 196H360V220H0Z" fill="#8b8f92"/><path d="M0 208H360" stroke="#fff" stroke-width="2" stroke-dasharray="14 10"/>
+    <rect x="28" y="30" width="84" height="66" fill="#b5613c"/><path d="M28 63H112" stroke="#8a4427" stroke-width="2"/>
+    <rect x="150" y="24" width="176" height="72" fill="#c9ced1"/><path d="M185 24V96M220 24V96M256 24V96M291 24V96" stroke="#a9b0b4" stroke-width="2"/>
+    <path d="M128 116H330V186H92V150Z" fill="#a7a9a8"/></g>
+  <g id="n1"><circle cx="70" cy="63" r="14" fill="#d9480f" stroke="#fff" stroke-width="3"/><text x="70" y="69" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">1</text></g>
+  <g id="n2"><path d="M148 22L240 21L328 23L329 60L327 98L238 97L149 98L147 60Z" fill="#ff922b" fill-opacity=".3" stroke="#d9480f" stroke-width="3"/><circle cx="238" cy="60" r="14" fill="#d9480f" stroke="#fff" stroke-width="3"/><text x="238" y="66" text-anchor="middle" font-size="16" font-weight="700" fill="#fff">2</text></g>
+</defs></svg>
+
+<h3>L'esempio</h3>
+<p>Il signor Rossi, in Via Roma 10, vuole il fotovoltaico sul tetto di casa, sul capannone e su una pensilina nel piazzale.</p>
+
+<h3>1. Fai lo screenshot</h3>
+<ul><li>Apri Google Maps, cerca <strong>Via Roma 10</strong> e scegli la vista <strong>satellite</strong>.</li><li>Ingrandisci finché casa, capannone e piazzale riempiono lo schermo. Lascia il nord in alto e non inclinare la mappa.</li><li>Fai lo screenshot, torna qui e premi <strong>Apri lo screenshot</strong>.</li></ul>
+
+<h3>2. Tetto di casa: un tocco</h3>
+<p>Scegli <strong>Tocca o contorna</strong> e tocca il centro del tetto. Compare il numero 1.</p>
+<svg viewBox="0 0 360 220" role="img" aria-label="Il tetto di casa con il numero 1"><use href="#scena"/><use href="#n1"/></svg>
+
+<h3>3. Capannone: un giro con il dito</h3>
+<p>Sempre con <strong>Tocca o contorna</strong>, passa il dito lungo tutto il bordo e torna al punto di partenza. Quando alzi il dito compare il numero 2.</p>
+<svg viewBox="0 0 360 220" role="img" aria-label="Il capannone contornato con il numero 2"><use href="#scena"/><use href="#n1"/><use href="#n2"/></svg>
+
+<h3>4. Piazzale: i vertici</h3>
+<ul><li>Scegli <strong>Vertici</strong> e tocca gli angoli uno dopo l'altro, girando intorno all'area: nell'esempio A, B, C, D, E.</li><li>Premi <strong>Chiudi area</strong>. Compare il numero 3.</li><li>Se un angolo è fuori posto, trascinalo. Con <strong>Togli ultimo punto</strong> torni indietro.</li></ul>
+<svg viewBox="0 0 360 220" role="img" aria-label="I cinque vertici del piazzale, da A a E"><use href="#scena"/><use href="#n1"/><use href="#n2"/>
+  <path d="M128 116H330V186H92V150Z" fill="#ff922b" fill-opacity=".3" stroke="#d9480f" stroke-width="3"/>
+  <g fill="#d9480f" stroke="#fff" stroke-width="2"><circle cx="128" cy="116" r="10" fill="#2b8a3e"/><circle cx="330" cy="116" r="10"/><circle cx="330" cy="186" r="10"/><circle cx="92" cy="186" r="10"/><circle cx="92" cy="150" r="10"/></g>
+  <g fill="#fff" font-size="13" font-weight="700" text-anchor="middle"><text x="128" y="121">A</text><text x="330" y="121">B</text><text x="330" y="191">C</text><text x="92" y="191">D</text><text x="92" y="155">E</text></g></svg>
+
+<h3>5. Scrivi le note</h3>
+<p>Sotto l'immagine c'è un riquadro per ogni numero. Scegli il tipo e scrivi la nota, oppure premi <strong>Parla</strong> e dettala. Nell'esempio:</p>
+<div class="nota"><strong>1 – Tetto:</strong> tegole, due falde, c'è un camino.</div>
+<div class="nota"><strong>2 – Tetto:</strong> capannone, copertura in lamiera quasi piana.</div>
+<div class="nota"><strong>3 – Piazzale:</strong> pensilina per le auto, altezza 3 metri.</div>
+
+<h3>6. Completa i dati</h3>
+<ul><li><strong>Indirizzo:</strong> Via Roma 10 e il Comune. È il dato più importante.</li><li><strong>Nord in alto:</strong> Sì, se non hai ruotato la mappa.</li><li><strong>Misura nota</strong> (facoltativa): premi <strong>Indica i due estremi</strong>, tocca l'inizio e la fine di un lato che conosci e scrivi quanto è lungo. Il signor Rossi sa che il capannone è lungo 25 metri.</li></ul>
+
+<h3>7. Invia</h3>
+<p>Premi <strong>Invia</strong> e scegli email o WhatsApp. Parte un file PDF con il disegno e le note. Se la condivisione non si apre, il file viene salvato sul telefono: allegalo tu al messaggio.</p>
+
+<h3>Se qualcosa non va</h3>
+<ul><li><strong>Area sbagliata:</strong> premi Elimina nel suo riquadro. I numeri successivi scalano.</li><li><strong>Vedere meglio:</strong> allarga due dita sull'immagine, oppure usa + e −. Con <strong>Sposta</strong> muovi l'immagine senza segnare nulla.</li><li><strong>Parla non funziona:</strong> tocca la nota e usa il microfono della tastiera.</li><li><strong>Hai chiuso l'app:</strong> riaprila e premi <strong>Riprendi l'ultimo lavoro</strong>.</li></ul>
+<div class="row"><button class="main grow" id="gInizia">Ho capito</button></div>
+</div>
+</dialog>
 <div id="toast" role="alert" hidden><span id="tTesto"></span><button id="tAzione"></button></div>
 
 <script>
@@ -463,6 +523,9 @@ $('bInvia').onclick = async () => {
   scarica(f);
   toast('File salvato: allegalo al messaggio.', 'Apri email', () => { location.href = 'mailto:' + DESTINATARIO + '?subject=' + encodeURIComponent('Aree per il fotovoltaico – ' + $('ind').value.trim()) + '&body=' + encodeURIComponent('In allegato il file ' + f.name); });
 };
+
+$('bGuida').onclick = () => { fermaVoce(); $('guida').showModal(); $('guida').scrollTop = 0; };
+$('gChiudi').onclick = $('gInizia').onclick = () => $('guida').close();
 
 try { const s = JSON.parse(memoria.leggi('lavoro') || 'null'); $('riprendi').hidden = !(s && memoria.leggi('img') && (s.aree.length || s.bozza.length)); } catch {}
 </script>
