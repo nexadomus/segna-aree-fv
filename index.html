@@ -155,7 +155,7 @@ ol{margin:6px 0;padding-left:1.3em}
 
 <h3>5. Descrivi ogni area</h3>
 <p>Sotto l'immagine c'è un riquadro per ogni numero. Scegli il tipo di area:</p>
-<ul><li><strong>Tetto:</strong> indica se è piano o a falde e la copertura, per esempio coppi, tegole o pietra (lose).</li><li><strong>Capannone:</strong> indica se è piano o inclinato, con o senza lucernari.</li></ul>
+<ul><li><strong>Tetto:</strong> indica se è piano o a falde e la copertura, per esempio coppi, tegole o pietra (lose).</li><li><strong>Capannone:</strong> indica se è piano, inclinato (una sola pendenza) o a falde (due o più pendenze), con o senza lucernari.</li><li><strong>Tettoia, Area parcheggio, Piazzale, Terreno o Altro:</strong> scrivi nella nota i dettagli utili, per esempio l'altezza o il numero di posti auto.</li></ul>
 <p>Se non lo sai, scegli Non so. Poi scrivi la nota, oppure premi <strong>Parla</strong> e dettala. Nell'esempio:</p>
 <div class="nota"><strong>1 – Tetto, a falde, pietra (lose).</strong> Nota: due falde, c'è un camino.</div>
 <div class="nota"><strong>2 – Capannone, inclinato, senza lucernari.</strong> Nota: copertura in lamiera.</div>
@@ -412,7 +412,7 @@ const FALDE = ['Pietra (lose)', 'Ardesia', 'Coppi', 'Tegole portoghesi', 'Tegole
 function domande(a){
   if (a.tipo === 'Tetto') return [['forma', 'Forma del tetto', ['Piano', 'A falde', 'Non so']],
     ...(a.forma && a.forma !== 'Non so' ? [['copertura', a.forma === 'Piano' ? 'Copertura' : 'Tegole o copertura', a.forma === 'Piano' ? PIANO : FALDE]] : [])];
-  if (a.tipo === 'Capannone') return [['forma', 'Forma del tetto', ['Piano', 'Inclinato', 'Non so']], ['lucernari', 'Lucernari', ['Senza lucernari', 'Con lucernari', 'Non so']]];
+  if (a.tipo === 'Capannone') return [['forma', 'Forma del tetto', ['Piano', 'Inclinato', 'A falde', 'Non so']], ['lucernari', 'Lucernari', ['Senza lucernari', 'Con lucernari', 'Non so']]];
   return [];
 }
 const risposte = a => Object.fromEntries(domande(a).filter(([k, , o]) => o.includes(a[k])).map(([k]) => [k, a[k]]));
@@ -436,7 +436,7 @@ function elenco(){
     const n = crea('textarea'); n.value = a.nota; n.placeholder = 'Es.: tegole, lato giardino, c\'è un camino…'; n.setAttribute('aria-label', 'Nota dell\'area ' + (i + 1));
     n.oninput = () => { a.nota = n.value; salva(); };
     const r = crea('div', 'row'), s = crea('select'), v = crea('button', 'voce grow', 'Parla'); s.setAttribute('aria-label', 'Tipo dell\'area ' + (i + 1));
-    for (const t of ['Tetto', 'Capannone', 'Piazzale', 'Terreno', 'Altro']) s.append(new Option(t, t, false, t === a.tipo));
+    for (const t of ['Tetto', 'Capannone', 'Tettoia', 'Area parcheggio', 'Piazzale', 'Terreno', 'Altro']) s.append(new Option(t, t, false, t === a.tipo));
     const q = crea('div', 'campi'); mostraCampi(a, i, q);
     s.onchange = () => { a.tipo = s.value; delete a.forma; mostraCampi(a, i, q); salva(); }; v.onclick = () => voce(v, n);
     x.onclick = () => {
