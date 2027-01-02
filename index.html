@@ -68,6 +68,13 @@ ol{margin:6px 0;padding-left:1.3em}
 .gCorpo ul{margin:6px 0;padding-left:1.2em}
 .gCorpo svg{display:block;width:100%;height:auto;border-radius:10px;margin:8px 0}
 .nota{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}
+#invio{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);border:0;border-radius:14px;padding:16px;background:var(--bg);color:var(--ink)}
+#invio::backdrop{background:rgba(0,0,0,.55)}
+#invio h2{margin:0 0 6px}
+#invio textarea{min-height:130px}
+#msg::placeholder{color:#6b7c83;opacity:1}
+#esito{min-height:1.4em;font-weight:600}
+#esito.err{color:var(--err)}
 </style>
 </head>
 <body>
@@ -97,7 +104,7 @@ ol{margin:6px 0;padding-left:1.3em}
   <h2>Dati per il calcolo</h2>
   <label for="ind">Indirizzo</label>
   <input id="ind" type="text" autocomplete="street-address" placeholder="Via, numero civico, Comune">
-  <label for="nome">Nome e telefono (facoltativi)</label>
+  <label for="nome">Nome e telefono o email</label>
   <input id="nome" type="text" autocomplete="name">
   <label for="nord">Nello screenshot il nord è in alto?</label>
   <select id="nord"><option value="non so">Non so</option><option value="si">Sì</option><option value="no">No, la mappa era ruotata</option></select>
@@ -110,7 +117,7 @@ ol{margin:6px 0;padding-left:1.3em}
   <label for="note">Note generali (facoltative)</label>
   <textarea id="note"></textarea>
   <div class="row"><button id="bInvia" class="main grow">Invia</button><button id="bSalva" class="grow">Salva il file sul telefono</button></div>
-  <p class="muted">Viene creato un solo file PDF con il disegno, le note e i dati per il calcolo.</p>
+  <p class="muted">Dopo Invia puoi aggiungere una nota e confermare.</p>
 </main>
 </div>
 <dialog id="guida" aria-labelledby="gTit">
@@ -158,18 +165,32 @@ ol{margin:6px 0;padding-left:1.3em}
 <ul><li><strong>Indirizzo:</strong> Via Roma 10 e il Comune. È il dato più importante.</li><li><strong>Nord in alto:</strong> Sì, se non hai ruotato la mappa.</li><li><strong>Misura nota</strong> (facoltativa): premi <strong>Indica i due estremi</strong>, tocca l'inizio e la fine di un lato che conosci e scrivi quanto è lungo. Il signor Rossi sa che il capannone è lungo 25 metri.</li></ul>
 
 <h3>7. Invia</h3>
-<p>Premi <strong>Invia</strong> e scegli email o WhatsApp. Parte un file PDF con il disegno e le note. Se la condivisione non si apre, il file viene salvato sul telefono: allegalo tu al messaggio.</p>
+<p>Premi <strong>Invia</strong>: si apre una casella dove scrivere la tua nota. Se la lasci vuota, parte la frase in grigio, che chiede una proposta preliminare. Poi premi <strong>Invia email</strong> per confermare: a Nexa Domus arriva la richiesta con il PDF del disegno.</p>
 
 <h3>Se qualcosa non va</h3>
 <ul><li><strong>Area sbagliata:</strong> premi Elimina nel suo riquadro. I numeri successivi scalano.</li><li><strong>Vedere meglio:</strong> allarga due dita sull'immagine, oppure usa + e −. Con <strong>Sposta</strong> muovi l'immagine senza segnare nulla.</li><li><strong>Parla non funziona:</strong> tocca la nota e usa il microfono della tastiera.</li><li><strong>Hai chiuso l'app:</strong> riaprila e premi <strong>Riprendi l'ultimo lavoro</strong>.</li></ul>
 <div class="row"><button class="main grow" id="gInizia">Ho capito</button></div>
 </div>
 </dialog>
+<dialog id="invio" aria-labelledby="iTit">
+<h2 id="iTit">Invia la richiesta</h2>
+<div id="iModulo">
+<label for="msg">Note per Nexa Domus</label>
+<textarea id="msg"></textarea>
+<p class="muted">Se non scrivi nulla, viene inviata la frase in grigio.</p>
+<p class="muted">A <strong id="iDest"></strong> arrivano questa nota, il PDF con il disegno, l'indirizzo e il contatto, per preparare la proposta.</p>
+</div>
+<p id="esito" role="status"></p>
+<div class="row"><button id="bConferma" class="main grow">Invia email</button><button id="bAnnulla" class="grow">Annulla</button></div>
+<div class="row" id="rAltro" hidden><button id="bAltro" class="grow">Invia in un altro modo</button></div>
+</dialog>
 <div id="toast" role="alert" hidden><span id="tTesto"></span><button id="tAzione"></button></div>
 
 <script>
 'use strict';
-const DESTINATARIO = '';   // facoltativo: indirizzo email proposto quando il telefono non può condividere il file
+const DESTINATARIO = 'nexadomus.ao@gmail.com';
+const SERVIZIO = 'https://script.google.com/macros/s/AKfycbx6gfgekzAP6GOxsmX-PslqElcHGI_r9ABsUkXjjjvjs4l8gO9-aakfE_NUXpejXClsNQ/exec';   // indirizzo dello script invio_email.gs; se vuoto si usa la condivisione del telefono
+const FRASE = 'Vogliate creare una proposta preliminare per un impianto fotovoltaico come indicato.';
 
 const $ = id => document.getElementById(id);
 const memoria = {
@@ -178,7 +199,7 @@ const memoria = {
 };
 // Coordinate: pixel dello screenshot, origine in alto a sinistra
 let img = null, vista = {x: 0, y: 0, k: 1}, aree = [], bozza = [], tratto = null, misura = [], modo = 'dito', prossimoId = 1;
-const CAMPI = ['ind', 'nome', 'nord', 'metri', 'note'];
+const CAMPI = ['ind', 'nome', 'nord', 'metri', 'note', 'msg'];
 
 function stato(t, err){ $('stato').textContent = t || ''; $('stato').className = err ? 'err' : ''; }
 let tToast;
@@ -211,7 +232,7 @@ $('foto').onchange = e => {
   if (aree.length && !confirm('Aprendo un altro screenshot le aree segnate vengono tolte. Continuare?')) return;
   const u = URL.createObjectURL(f);
   carica(u, c => {
-    URL.revokeObjectURL(u); fermaVoce(); aree = []; bozza = []; misura = []; $('metri').value = $('note').value = ''; $('nord').value = 'non so';
+    URL.revokeObjectURL(u); fermaVoce(); aree = []; bozza = []; misura = []; $('metri').value = $('note').value = $('msg').value = ''; $('nord').value = 'non so';
     mostra(c); stato('');
     memoria.scrivi('lavoro', ''); if (memoria.scrivi('img', c.toDataURL('image/jpeg', .85))) salva();
   }, () => { URL.revokeObjectURL(u); stato('Questa immagine non si può aprire. Prova con un file JPG o PNG.', true); });
@@ -476,7 +497,7 @@ function righe(c, t, max){
   }
   return out;
 }
-function dati(){
+function dati(messaggio){
   const t = v => Math.round(v * 10) / 10, q = mpp();
   return {
     formato: 'aree-fotovoltaico', versione: 2, creato: new Date().toISOString(),
@@ -485,7 +506,7 @@ function dati(){
     scala: q ? {estremi: misura.map(p => p.map(t)), metri: parseFloat($('metri').value.replace(',', '.')), metriPerPixel: q} : null,
     aree: aree.map((a, i) => { const g = centro(a); return {numero: i + 1, tipo: a.tipo, ...risposte(a), modo: a.modo, centro: [t(g.x), t(g.y)], vertici: a.pts ? a.pts.map(p => p.map(t)) : null,
       areaPixel: a.pts ? Math.round(g.area) : null, areaM2: m2(a) || null, latiIncrociati: a.pts ? incrocia(a.pts) : false, nota: a.nota.trim()}; }),
-    noteGenerali: $('note').value.trim()
+    noteGenerali: $('note').value.trim(), messaggio
   };
 }
 function foglio(d){  // pagina 1: disegno e note
@@ -502,6 +523,7 @@ function foglio(d){  // pagina 1: disegno e note
   H += 14; const yM = H; H += hM + 40;
   aree.forEach((a, i) => { agg('Area ' + (i + 1) + ' – ' + a.tipo + ' (' + descr(a) + ')', 700, 32, 46, 76, i + 1); if (dettagli(a)) agg(dettagli(a).replace(/^./, x => x.toUpperCase()), 700, 28, 42, 76); agg(a.nota.trim() || 'Nessuna nota', 400, 30, 42, 76, 0, a.nota.trim() ? '#17252b' : '#54666e'); H += 26; });
   if (d.noteGenerali) { agg('Note generali', 700, 32, 46); agg(d.noteGenerali, 400, 30, 42); }
+  if (d.messaggio) { H += d.noteGenerali ? 26 : 0; agg('Richiesta', 700, 32, 46); agg(d.messaggio, 400, 30, 42); }
   c.width = W; c.height = H + M; k.fillStyle = '#fff'; k.fillRect(0, 0, W, c.height);
   const m = document.createElement('canvas'); m.width = w; m.height = hM; dipingi(m.getContext('2d'), v, w, hM, 2); k.drawImage(m, M, yM);
   k.textBaseline = 'middle';
@@ -533,23 +555,58 @@ function creaPdf(d){  // pagina 1 riepilogo, pagina 2 screenshot pulito, allegat
   return new File(parti, `aree-fv-${nome}.pdf`, {type: 'application/pdf'});
 }
 let avvisato = false;
-function prepara(){
+function pronto(){
   fermaVoce();
-  if (bozza.length) { setModo('vertici'); $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('C\'è un\'area non finita: premi Chiudi area oppure togli i punti.'); return null; }
-  if (!aree.length) { $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('Prima segna almeno un\'area.'); return null; }
-  if (!$('ind').value.trim() && !avvisato) { avvisato = true; $('ind').focus(); toast('Scrivi l\'indirizzo: serve per il calcolo. Se non lo sai, premi di nuovo.'); return null; }
-  try { return creaPdf(dati()); } catch (e) { console.error(e); toast('File non creato. Riprova.'); return null; }
+  if (bozza.length) { setModo('vertici'); $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('C\'è un\'area non finita: premi Chiudi area oppure togli i punti.'); return false; }
+  if (!aree.length) { $('mappa').scrollIntoView({behavior: 'smooth', block: 'center'}); toast('Prima segna almeno un\'area.'); return false; }
+  if (!$('ind').value.trim() && !avvisato) { avvisato = true; $('ind').focus(); toast('Scrivi l\'indirizzo: serve per il calcolo. Se non lo sai, premi di nuovo.'); return false; }
+  return true;
+}
+function prepara(messaggio){
+  try { return creaPdf(dati(messaggio)); } catch (e) { console.error(e); toast('File non creato. Riprova.'); return null; }
 }
 function scarica(f){ const a = crea('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
-$('bSalva').onclick = () => { const f = prepara(); if (f) { scarica(f); toast('File salvato: ' + f.name); } };
-$('bInvia').onclick = async () => {
-  const f = prepara(); if (!f) return;
-  if (navigator.canShare && navigator.canShare({files: [f]})) {
-    try { await navigator.share({files: [f], title: 'Aree per il fotovoltaico'}); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  scarica(f);
-  toast('File salvato: allegalo al messaggio.', 'Apri email', () => { location.href = 'mailto:' + DESTINATARIO + '?subject=' + encodeURIComponent('Aree per il fotovoltaico – ' + $('ind').value.trim()) + '&body=' + encodeURIComponent('In allegato il file ' + f.name); });
+$('bSalva').onclick = () => { if (!pronto()) return; const f = prepara($('msg').value.trim()); if (f) { scarica(f); toast('File salvato: ' + f.name); } };
+// ------------------------------------------------------------ invio
+$('msg').placeholder = FRASE; $('iDest').textContent = DESTINATARIO;
+function esito(t, err){ $('esito').textContent = t; $('esito').className = err ? 'err' : ''; }
+$('bInvia').onclick = () => {
+  if (!pronto()) return;
+  if (!$('nome').value.trim()) { $('nome').focus(); return toast('Scrivi nome e telefono o email: servono per risponderti.'); }
+  $('iModulo').hidden = $('bConferma').hidden = false; $('rAltro').hidden = true; $('bAnnulla').textContent = 'Annulla'; esito('');
+  $('invio').showModal();
 };
+$('bAnnulla').onclick = () => $('invio').close();
+const messaggio = () => $('msg').value.trim() || FRASE;
+const base64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = ko; r.readAsDataURL(f); });
+let inviando = false;
+$('invio').addEventListener('cancel', e => { if (inviando) e.preventDefault(); });
+$('bConferma').onclick = async () => {
+  if (inviando) return;
+  const f = prepara(messaggio()); if (!f) return esito('File non creato. Riprova.', true);
+  if (!SERVIZIO) return condividi(f);
+  inviando = true; $('bConferma').disabled = $('bAnnulla').disabled = $('msg').disabled = true; $('rAltro').hidden = true; esito('Invio in corso…');
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 90000);
+  try {
+    // text/plain: Google Apps Script non accetta la verifica preliminare CORS
+    const r = await fetch(SERVIZIO, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, signal: stop.signal,
+      body: JSON.stringify({nome: f.name, pdf: await base64(f), indirizzo: $('ind').value.trim(), contatto: $('nome').value.trim(), messaggio: messaggio()})});
+    if (!(await r.json()).ok) throw new Error('rifiutato');
+    $('iModulo').hidden = $('bConferma').hidden = true; $('bAnnulla').textContent = 'Chiudi'; esito('Richiesta inviata a Nexa Domus. Grazie!');
+  } catch (e) {
+    console.error(e); esito('Invio non confermato. Controlla Internet e riprova, oppure usa un altro modo.', true); $('rAltro').hidden = false;
+  } finally { clearTimeout(t); inviando = false; $('bConferma').disabled = $('bAnnulla').disabled = $('msg').disabled = false; }
+};
+$('bAltro').onclick = () => { const f = prepara(messaggio()); if (f) condividi(f); };
+async function condividi(f){
+  const testo = messaggio() + '\n\nIndirizzo: ' + $('ind').value.trim() + '\nContatto: ' + $('nome').value.trim();
+  if (navigator.canShare && navigator.canShare({files: [f]})) {
+    esito('Scegli la posta e scrivi come destinatario ' + DESTINATARIO);
+    try { await navigator.share({files: [f], title: 'Richiesta fotovoltaico', text: testo}); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  scarica(f); esito('PDF salvato sul dispositivo: allegalo all\'email che si apre.');
+  setTimeout(() => { location.href = 'mailto:' + DESTINATARIO + '?subject=' + encodeURIComponent('Richiesta fotovoltaico – ' + $('ind').value.trim()) + '&body=' + encodeURIComponent(testo + '\n\nAllegare il file ' + f.name); }, 800);
+}
 
 $('bGuida').onclick = () => { fermaVoce(); $('guida').showModal(); $('guida').scrollTop = 0; };
 $('gChiudi').onclick = $('gInizia').onclick = () => $('guida').close();
