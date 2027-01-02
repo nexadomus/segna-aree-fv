@@ -104,8 +104,10 @@ ol{margin:6px 0;padding-left:1.3em}
   <h2>Dati per il calcolo</h2>
   <label for="ind">Indirizzo</label>
   <input id="ind" type="text" autocomplete="street-address" placeholder="Via, numero civico, Comune">
-  <label for="nome">Nome e telefono o email</label>
+  <label for="nome">Nome intestatario relazione preliminare</label>
   <input id="nome" type="text" autocomplete="name">
+  <label for="recapito">Email o cellulare</label>
+  <input id="recapito" type="text" inputmode="email" autocapitalize="none" autocorrect="off">
   <label for="nord">Nello screenshot il nord è in alto?</label>
   <select id="nord"><option value="non so">Non so</option><option value="si">Sì</option><option value="no">No, la mappa era ruotata</option></select>
   <div class="pannello" style="margin-top:14px">
@@ -199,7 +201,7 @@ const memoria = {
 };
 // Coordinate: pixel dello screenshot, origine in alto a sinistra
 let img = null, vista = {x: 0, y: 0, k: 1}, aree = [], bozza = [], tratto = null, misura = [], modo = 'dito', prossimoId = 1;
-const CAMPI = ['ind', 'nome', 'nord', 'metri', 'note', 'msg'];
+const CAMPI = ['ind', 'nome', 'recapito', 'nord', 'metri', 'note', 'msg'];
 
 function stato(t, err){ $('stato').textContent = t || ''; $('stato').className = err ? 'err' : ''; }
 let tToast;
@@ -501,7 +503,7 @@ function dati(messaggio){
   const t = v => Math.round(v * 10) / 10, q = mpp();
   return {
     formato: 'aree-fotovoltaico', versione: 2, creato: new Date().toISOString(),
-    indirizzo: $('ind').value.trim(), contatto: $('nome').value.trim(), nordInAlto: $('nord').value,
+    indirizzo: $('ind').value.trim(), contatto: contatto(), intestatario: $('nome').value.trim(), recapito: $('recapito').value.trim(), nordInAlto: $('nord').value,
     immagine: {larghezza: img.width, altezza: img.height, coordinate: 'pixel, origine in alto a sinistra, y verso il basso'},
     scala: q ? {estremi: misura.map(p => p.map(t)), metri: parseFloat($('metri').value.replace(',', '.')), metriPerPixel: q} : null,
     aree: aree.map((a, i) => { const g = centro(a); return {numero: i + 1, tipo: a.tipo, ...risposte(a), modo: a.modo, centro: [t(g.x), t(g.y)], vertici: a.pts ? a.pts.map(p => p.map(t)) : null,
@@ -572,11 +574,13 @@ $('msg').placeholder = FRASE; $('iDest').textContent = DESTINATARIO;
 function esito(t, err){ $('esito').textContent = t; $('esito').className = err ? 'err' : ''; }
 $('bInvia').onclick = () => {
   if (!pronto()) return;
-  if (!$('nome').value.trim()) { $('nome').focus(); return toast('Scrivi nome e telefono o email: servono per risponderti.'); }
+  if (!$('nome').value.trim()) { $('nome').focus(); return toast('Scrivi il nome dell\'intestatario della relazione.'); }
+  if (!/\S+@\S+\.\S{2,}/.test($('recapito').value) && $('recapito').value.replace(/\D/g, '').length < 8) { $('recapito').focus(); return toast('Scrivi un\'email o un cellulare valido: serve per risponderti.'); }
   $('iModulo').hidden = $('bConferma').hidden = false; $('rAltro').hidden = true; $('bAnnulla').textContent = 'Annulla'; esito('');
   $('invio').showModal();
 };
 $('bAnnulla').onclick = () => $('invio').close();
+const contatto = () => [$('nome').value.trim(), $('recapito').value.trim()].filter(Boolean).join(' – ');
 const messaggio = () => $('msg').value.trim() || FRASE;
 const base64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = ko; r.readAsDataURL(f); });
 let inviando = false;
@@ -590,7 +594,7 @@ $('bConferma').onclick = async () => {
   try {
     // text/plain: Google Apps Script non accetta la verifica preliminare CORS
     const r = await fetch(SERVIZIO, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, signal: stop.signal,
-      body: JSON.stringify({nome: f.name, pdf: await base64(f), indirizzo: $('ind').value.trim(), contatto: $('nome').value.trim(), messaggio: messaggio()})});
+      body: JSON.stringify({nome: f.name, pdf: await base64(f), indirizzo: $('ind').value.trim(), contatto: contatto(), messaggio: messaggio()})});
     if (!(await r.json()).ok) throw new Error('rifiutato');
     $('iModulo').hidden = $('bConferma').hidden = true; $('bAnnulla').textContent = 'Chiudi'; esito('Richiesta inviata a Nexa Domus. Grazie!');
   } catch (e) {
@@ -599,7 +603,7 @@ $('bConferma').onclick = async () => {
 };
 $('bAltro').onclick = () => { const f = prepara(messaggio()); if (f) condividi(f); };
 async function condividi(f){
-  const testo = messaggio() + '\n\nIndirizzo: ' + $('ind').value.trim() + '\nContatto: ' + $('nome').value.trim();
+  const testo = messaggio() + '\n\nIndirizzo: ' + $('ind').value.trim() + '\nContatto: ' + contatto();
   if (navigator.canShare && navigator.canShare({files: [f]})) {
     esito('Scegli la posta e scrivi come destinatario ' + DESTINATARIO);
     try { await navigator.share({files: [f], title: 'Richiesta fotovoltaico', text: testo}); return; } catch (e) { if (e.name === 'AbortError') return; }
